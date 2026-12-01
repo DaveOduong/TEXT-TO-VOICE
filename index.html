@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TEXT TO VOICE</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#000000',
+            surface: '#0a0a0a',
+            elevated: '#121212',
+            borderline: '#222222',
+            accent: '#10b981',
+            skyaccent: '#38bdf8',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* High-Contrast Dark Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #222222;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #333333;
+    }
+
+    /* Compact Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 9999px;
+      background: #222222;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #10b981;
+      height: 15px;
+      width: 15px;
+      border-radius: 50%;
+      border: 2px solid #000000;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background-color: #34d399;
+    }
+
+    /* Animated Equalizer Waveform */
+    @keyframes eqBar1 { 0%, 100% { height: 25%; } 50% { height: 95%; } }
+    @keyframes eqBar2 { 0%, 100% { height: 85%; } 50% { height: 30%; } }
+    @keyframes eqBar3 { 0%, 100% { height: 40%; } 50% { height: 100%; } }
+    @keyframes eqBar4 { 0%, 100% { height: 70%; } 50% { height: 20%; } }
+    .eq-active .bar-1 { animation: eqBar1 0.65s ease-in-out infinite; }
+    .eq-active .bar-2 { animation: eqBar2 0.50s ease-in-out infinite; }
+    .eq-active .bar-3 { animation: eqBar3 0.75s ease-in-out infinite; }
+    .eq-active .bar-4 { animation: eqBar4 0.55s ease-in-out infinite; }
+
+    /* Highlight styling in Follow-Along Read Mode */
+    .sentence-block {
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .sentence-active {
+      background-color: rgba(16, 185, 129, 0.09);
+      border-left: 2px solid #10b981;
+    }
+    .word-active {
+      background: linear-gradient(120deg, rgba(16, 185, 129, 0.35), rgba(56, 189, 248, 0.35));
+      color: #ffffff;
+      border-radius: 4px;
+      padding: 1px 4px;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.25);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-zinc-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200 h-[100dvh] overflow-hidden flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="shortcutsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-surface border border-borderline rounded-2xl w-full max-w-sm p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-semibold text-white flex items-center gap-2">
+          <i data-lucide="keyboard" class="w-4 h-4 text-sky-400"></i>
+          Keyboard Shortcuts
+        </h3>
+        <button id="closeShortcutsBtn" class="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-zinc-900 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-2 text-xs">
+        <div class="flex items-center justify-between py-1.5 px-3 bg-obsidian border border-borderline rounded-lg">
+          <span class="text-zinc-300">Play / Pause</span>
+          <kbd class="px-2 py-0.5 font-mono bg-zinc-900 border border-zinc-700 rounded text-emerald-400">Space</kbd>
+        </div>
+        <div class="flex items-center justify-between py-1.5 px-3 bg-obsidian border border-borderline rounded-lg">
+          <span class="text-zinc-300">Redo / Restart</span>
+          <kbd class="px-2 py-0.5 font-mono bg-zinc-900 border border-zinc-700 rounded text-emerald-400">R</kbd>
+        </div>
+        <div class="flex items-center justify-between py-1.5 px-3 bg-obsidian border border-borderline rounded-lg">
+          <span class="text-zinc-300">Cycle Loop Mode</span>
+          <kbd class="px-2 py-0.5 font-mono bg-zinc-900 border border-zinc-700 rounded text-emerald-400">L</kbd>
+        </div>
+        <div class="flex items-center justify-between py-1.5 px-3 bg-obsidian border border-borderline rounded-lg">
+          <span class="text-zinc-300">Prev / Next Sentence</span>
+          <kbd class="px-2 py-0.5 font-mono bg-zinc-900 border border-zinc-700 rounded text-emerald-400">← / →</kbd>
+        </div>
+        <div class="flex items-center justify-between py-1.5 px-3 bg-obsidian border border-borderline rounded-lg">
+          <span class="text-zinc-300">Stop Playback</span>
+          <kbd class="px-2 py-0.5 font-mono bg-zinc-900 border border-zinc-700 rounded text-emerald-400">Esc</kbd>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. Ultra-Slim Top Header Bar -->
+  <header class="bg-obsidian border-b border-borderline shrink-0">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 h-10 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div id="headerEq" class="w-6 h-6 rounded-lg bg-surface border border-borderline flex items-end justify-center gap-0.5 p-1">
+          <span class="bar-1 w-0.5 bg-emerald-400 rounded-full h-1/4"></span>
+          <span class="bar-2 w-0.5 bg-sky-400 rounded-full h-2/4"></span>
+          <span class="bar-3 w-0.5 bg-emerald-400 rounded-full h-3/4"></span>
+          <span class="bar-4 w-0.5 bg-sky-400 rounded-full h-1/3"></span>
+        </div>
+        <h1 class="text-sm sm:text-base font-bold tracking-wider text-white">TEXT TO VOICE</h1>
+        <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+          UNLIMITED
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="shortcutsBtn" title="Keyboard Shortcuts" class="px-2.5 py-1 rounded-lg bg-surface hover:bg-zinc-900 border border-borderline text-zinc-300 hover:text-white transition flex items-center gap-1 text-xs">
+          <i data-lucide="keyboard" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span class="hidden md:inline">Shortcuts</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. Main Above-the-Fold Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-2 flex flex-col gap-2 min-h-0">
+
+    <!-- Compact Top Control Deck (Transport + Loop + Speed/Pitch/Volume + Voice) -->
+    <section class="bg-surface border border-borderline rounded-xl p-2.5 shrink-0 space-y-2 shadow-lg">
+
+      <!-- Row 1: Primary Playback Transport + Loop Engine -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-borderline">
+        <!-- Left: Transport Controls -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="playPauseBtn" title="Play / Pause (Space)" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs sm:text-sm transition flex items-center gap-1.5 shadow-md shadow-emerald-500/20 active:scale-95">
+            <i id="playPauseIcon" data-lucide="play" class="w-4 h-4 fill-current"></i>
+            <span id="playPauseText">Play</span>
+          </button>
+
+          <button id="redoBtn" title="Redo / Restart from Start (R)" class="px-2.5 py-1.5 rounded-lg bg-elevated hover:bg-zinc-800 border border-borderline text-zinc-200 hover:text-emerald-400 text-xs font-medium transition flex items-center gap-1 active:scale-95">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Redo</span>
+          </button>
+
+          <button id="prevBtn" title="Previous Sentence (Left Arrow)" class="p-1.5 rounded-lg bg-elevated hover:bg-zinc-800 border border-borderline text-zinc-300 hover:text-white transition active:scale-95">
+            <i data-lucide="skip-back" class="w-4 h-4"></i>
+          </button>
+
+          <button id="nextBtn" title="Next Sentence (Right Arrow)" class="p-1.5 rounded-lg bg-elevated hover:bg-zinc-800 border border-borderline text-zinc-300 hover:text-white transition active:scale-95">
+            <i data-lucide="skip-forward" class="w-4 h-4"></i>
+          </button>
+
+          <button id="stopBtn" title="Stop Playback (Esc)" class="p-1.5 rounded-lg bg-elevated hover:bg-red-950/50 border border-borderline hover:border-red-900/60 text-zinc-300 hover:text-red-400 transition active:scale-95">
+            <i data-lucide="square" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Live Status Pill -->
+          <div class="flex items-center gap-2 pl-2 ml-0.5 border-l border-borderline">
+            <span id="statusDot" class="w-2 h-2 rounded-full bg-zinc-600 shrink-0"></span>
+            <span id="statusLabel" class="text-xs font-medium text-zinc-300 truncate max-w-[160px] sm:max-w-[240px]">Ready</span>
+            <span class="text-[11px] font-mono text-zinc-500">(<span id="sentenceProgress">0/0</span>)</span>
+          </div>
+        </div>
+
+        <!-- Right: Loop Engine Controls -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1 mr-0.5">
+            <i data-lucide="repeat" class="w-3.5 h-3.5 text-emerald-400"></i>
+            Loop:
+          </span>
+          <div class="flex items-center bg-obsidian p-0.5 rounded-lg border border-borderline">
+            <button data-loop-mode="off" class="loop-mode-btn px-2 py-1 rounded-md bg-emerald-500/20 text-emerald-300 text-xs font-semibold transition">Off</button>
+            <button data-loop-mode="infinite" class="loop-mode-btn px-2 py-1 rounded-md text-zinc-400 hover:text-white text-xs font-medium transition">∞ Infinite</button>
+            <button data-loop-mode="count" class="loop-mode-btn px-2 py-1 rounded-md text-zinc-400 hover:text-white text-xs font-medium transition">N Times</button>
+          </div>
+
+          <div id="loopTargetWrapper" class="hidden flex items-center gap-1 bg-obsidian border border-borderline rounded-lg px-2 py-0.5">
+            <input id="loopTargetInput" type="number" min="1" max="999" value="3" class="w-11 bg-transparent text-center font-mono text-xs text-emerald-400 outline-none" />
+            <span class="text-[11px] text-zinc-500">x</span>
+          </div>
+
+          <span class="px-2 py-1 rounded-lg bg-obsidian border border-borderline text-[11px] font-mono text-zinc-400" title="Completed Loops">
+            Done: <strong id="loopCompletedCount" class="text-emerald-400">0</strong>
+          </span>
+        </div>
+      </div>
+
+      <!-- Row 2: Voice Selector + Speed Slider & Presets + Pitch/Volume -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-2 items-center">
+
+        <!-- Voice & Language Selector (4 cols) -->
+        <div class="lg:col-span-4 flex items-center gap-1.5">
+          <select id="langFilter" title="Filter by Language" class="w-24 sm:w-28 shrink-0 bg-obsidian border border-borderline focus:border-emerald-500 rounded-lg px-2 py-1.5 text-xs text-zinc-200 outline-none">
+            <option value="ALL">All Langs</option>
+          </select>
+          <select id="voiceSelect" title="Select Voice" class="flex-1 min-w-0 bg-obsidian border border-borderline focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none truncate">
+            <option value="">Default System Voice</option>
+          </select>
+          <button id="testVoiceBtn" title="Preview Voice" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-xs font-medium transition shrink-0">
+            Test
+          </button>
+        </div>
+
+        <!-- Speed Control + Quick Preset Pills (5 cols) -->
+        <div class="lg:col-span-5 flex items-center gap-2 bg-obsidian border border-borderline rounded-lg px-2.5 py-1">
+          <span class="text-[11px] font-medium text-zinc-400 shrink-0">Speed</span>
+          <input id="speedSlider" type="range" min="0.5" max="3.0" step="0.05" value="1.0" class="w-full min-w-[50px]" />
+          <span id="speedValue" class="font-mono text-xs font-semibold text-emerald-400 w-11 text-right shrink-0">1.00x</span>
+          <div class="hidden sm:flex items-center gap-1 border-l border-borderline pl-2 shrink-0">
+            <button data-speed="0.75" class="speed-pill px-1.5 py-0.5 rounded bg-surface border border-borderline text-[10px] font-mono text-zinc-300 hover:border-zinc-600 transition">0.75x</button>
+            <button data-speed="1.0" class="speed-pill px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500 text-[10px] font-mono text-emerald-300 font-semibold transition">1x</button>
+            <button data-speed="1.25" class="speed-pill px-1.5 py-0.5 rounded bg-surface border border-borderline text-[10px] font-mono text-zinc-300 hover:border-zinc-600 transition">1.25x</button>
+            <button data-speed="1.5" class="speed-pill px-1.5 py-0.5 rounded bg-surface border border-borderline text-[10px] font-mono text-zinc-300 hover:border-zinc-600 transition">1.5x</button>
+            <button data-speed="2.0" class="speed-pill px-1.5 py-0.5 rounded bg-surface border border-borderline text-[10px] font-mono text-zinc-300 hover:border-zinc-600 transition">2x</button>
+          </div>
+        </div>
+
+        <!-- Pitch & Volume Sliders (3 cols) -->
+        <div class="lg:col-span-3 flex items-center gap-2 bg-obsidian border border-borderline rounded-lg px-2.5 py-1">
+          <div class="flex items-center gap-1.5 flex-1">
+            <span class="text-[11px] text-zinc-400">Pitch</span>
+            <input id="pitchSlider" type="range" min="0.5" max="2.0" step="0.05" value="1.0" class="w-full" />
+            <span id="pitchValue" class="font-mono text-[11px] text-sky-400 w-7 text-right">1.0</span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-1 border-l border-borderline pl-2">
+            <i data-lucide="volume-2" class="w-3.5 h-3.5 text-zinc-400 shrink-0"></i>
+            <input id="volumeSlider" type="range" min="0" max="1" step="0.05" value="1.0" class="w-full" />
+          </div>
+          <button id="resetAudioBtn" title="Reset Speed, Pitch & Volume" class="text-[11px] text-zinc-500 hover:text-white transition shrink-0">Reset</button>
+        </div>
+
+      </div>
+
+      <!-- Interactive Progress Scrubber Bar -->
+      <div id="progressBarTrack" class="w-full h-1.5 bg-obsidian rounded-full overflow-hidden cursor-pointer border border-borderline/60" title="Click anywhere to jump to sentence">
+        <div id="progressBarFill" class="h-full bg-gradient-to-r from-emerald-500 to-sky-400 w-0 transition-all duration-150"></div>
+      </div>
+    </section>
+
+    <!-- 3. Main Editor & Live Follow-Along Reader Card (Fills Remaining Viewport Height) -->
+    <section class="flex-1 min-h-0 bg-surface border border-borderline rounded-xl flex flex-col overflow-hidden shadow-xl">
+
+      <!-- Slim Editor Sub-Toolbar -->
+      <div class="px-3 py-1.5 bg-elevated border-b border-borderline flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <!-- View Mode Switcher -->
+        <div class="flex items-center bg-obsidian p-0.5 rounded-lg border border-borderline">
+          <button id="modeEditBtn" class="px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 bg-zinc-900 text-white">
+            <i data-lucide="edit-3" class="w-3 h-3 text-emerald-400"></i>
+            Edit Text
+          </button>
+          <button id="modeReadBtn" class="px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 text-zinc-400 hover:text-white">
+            <i data-lucide="align-left" class="w-3 h-3 text-sky-400"></i>
+            Live Highlight
+          </button>
+        </div>
+
+        <!-- Quick Text Utilities -->
+        <div class="flex items-center gap-1.5">
+          <button id="sampleTextBtn" class="px-2.5 py-1 rounded-lg bg-obsidian hover:bg-zinc-900 border border-borderline text-xs text-zinc-300 hover:text-white transition flex items-center gap-1">
+            <i data-lucide="sparkles" class="w-3 h-3 text-sky-400"></i>
+            Sample
+          </button>
+          <button id="pasteClipboardBtn" class="px-2.5 py-1 rounded-lg bg-obsidian hover:bg-zinc-900 border border-borderline text-xs text-zinc-300 hover:text-white transition flex items-center gap-1">
+            <i data-lucide="clipboard-paste" class="w-3 h-3 text-emerald-400"></i>
+            Paste
+          </button>
+          <button id="clearTextBtn" class="px-2.5 py-1 rounded-lg bg-obsidian hover:bg-red-950/40 border border-borderline hover:border-red-900/60 text-xs text-zinc-400 hover:text-red-400 transition flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-3 h-3"></i>
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Edit Mode Textarea -->
+      <textarea
+        id="textInput"
+        placeholder="Paste or type unlimited text here — press Play or hit Spacebar to listen..."
+        class="w-full flex-1 bg-transparent p-4 sm:p-5 text-base leading-relaxed text-zinc-100 placeholder-zinc-600 resize-none outline-none font-normal overflow-y-auto"
+      ></textarea>
+
+      <!-- Synchronized Read / Follow-Along View -->
+      <div id="readViewContainer" class="hidden flex-1 overflow-y-auto p-4 sm:p-5 space-y-2 text-base leading-relaxed text-zinc-300"></div>
+
+      <!-- Compact Telemetry Footer Inside Card -->
+      <div class="px-4 py-1.5 bg-obsidian border-t border-borderline flex items-center justify-between text-[11px] font-mono text-zinc-400 shrink-0">
+        <div class="flex items-center gap-3">
+          <span><strong id="charCount" class="text-zinc-200">0</strong> chars</span>
+          <span><strong id="wordCount" class="text-zinc-200">0</strong> words</span>
+          <span class="hidden sm:inline"><strong id="sentenceCount" class="text-zinc-200">0</strong> sentences</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-emerald-400">Est: <strong id="estReadTime">0s</strong></span>
+          <span class="text-zinc-600">|</span>
+          <span class="text-sky-400"><span id="progressPercent">0%</span> read</span>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    /**
+     * TEXT TO VOICE — Unlimited Local Speech Reader (Stateless / Cross-Platform Hardened)
+     */
+    (function () {
+      'use strict';
+
+      // Global reference array prevents browser GC from collecting active utterances and dropping onend/onboundary events
+      window.__activeUtterances = [];
+
+      const synth = window.speechSynthesis || null;
+
+      const SAMPLE_TEXT = `Welcome to TEXT TO VOICE, your unlimited local speech reader. Because this engine runs directly inside your browser using native speech synthesis, there are zero API keys, zero character limits, and unlimited playback tries.
+
+Paste entire articles, study guides, or scripts into the editor above. During playback, every sentence and spoken word highlights in real time—and you can click any sentence to jump directly to it.
+
+Use the top control bar to adjust playback speed up to 3.0x on the fly, loop passages infinitely or for an exact number of repeats, or hit Redo anytime to restart from the beginning.`;
+
+      const state = {
+        text: SAMPLE_TEXT,
+        sentences: [],
+        currentSentenceIdx: 0,
+        currentWordCharIndex: -1,
+        isPlaying: false,
+        isPaused: false,
+        viewMode: 'edit',
+        voices: [],
+        selectedVoiceURI: '',
+        langFilter: 'ALL',
+        rate: 1.0,
+        pitch: 1.0,
+        volume: 1.0,
+        loopMode: 'off',
+        loopTarget: 3,
+        loopsCompleted: 0,
+        utteranceToken: 0,
+        speakDelayTimer: null,
+        fallbackEndTimer: null,
+        keepAliveInterval: null,
+      };
+
+      const els = {
+        textInput: document.getElementById('textInput'),
+        readViewContainer: document.getElementById('readViewContainer'),
+        modeEditBtn: document.getElementById('modeEditBtn'),
+        modeReadBtn: document.getElementById('modeReadBtn'),
+        sampleTextBtn: document.getElementById('sampleTextBtn'),
+        pasteClipboardBtn: document.getElementById('pasteClipboardBtn'),
+        clearTextBtn: document.getElementById('clearTextBtn'),
+        charCount: document.getElementById('charCount'),
+        wordCount: document.getElementById('wordCount'),
+        sentenceCount: document.getElementById('sentenceCount'),
+        estReadTime: document.getElementById('estReadTime'),
+        langFilter: document.getElementById('langFilter'),
+        voiceSelect: document.getElementById('voiceSelect'),
+        testVoiceBtn: document.getElementById('testVoiceBtn'),
+        speedSlider: document.getElementById('speedSlider'),
+        speedValue: document.getElementById('speedValue'),
+        speedPills: document.querySelectorAll('.speed-pill'),
+        pitchSlider: document.getElementById('pitchSlider'),
+        pitchValue: document.getElementById('pitchValue'),
+        volumeSlider: document.getElementById('volumeSlider'),
+        resetAudioBtn: document.getElementById('resetAudioBtn'),
+        loopModeBtns: document.querySelectorAll('.loop-mode-btn'),
+        loopTargetWrapper: document.getElementById('loopTargetWrapper'),
+        loopTargetInput: document.getElementById('loopTargetInput'),
+        loopCompletedCount: document.getElementById('loopCompletedCount'),
+        playPauseBtn: document.getElementById('playPauseBtn'),
+        playPauseIcon: document.getElementById('playPauseIcon'),
+        playPauseText: document.getElementById('playPauseText'),
+        redoBtn: document.getElementById('redoBtn'),
+        prevBtn: document.getElementById('prevBtn'),
+        nextBtn: document.getElementById('nextBtn'),
+        stopBtn: document.getElementById('stopBtn'),
+        progressBarTrack: document.getElementById('progressBarTrack'),
+        progressBarFill: document.getElementById('progressBarFill'),
+        progressPercent: document.getElementById('progressPercent'),
+        sentenceProgress: document.getElementById('sentenceProgress'),
+        statusDot: document.getElementById('statusDot'),
+        statusLabel: document.getElementById('statusLabel'),
+        headerEq: document.getElementById('headerEq'),
+        shortcutsBtn: document.getElementById('shortcutsBtn'),
+        shortcutsModal: document.getElementById('shortcutsModal'),
+        closeShortcutsBtn: document.getElementById('closeShortcutsBtn'),
+        toastContainer: document.getElementById('toastContainer'),
+      };
+
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+
+      // Check Speech API Availability
+      if (!synth) {
+        setStatus('Speech API Unsupported', 'error');
+        showToast('Your browser does not support Web Speech API.', 'error');
+      }
+
+      // 1. CHROMIUM KEEP-ALIVE PULSE (Prevents Chrome's 15-second silent stall bug)
+      function startKeepAlive() {
+        stopKeepAlive();
+        state.keepAliveInterval = setInterval(() => {
+          if (synth && state.isPlaying && !state.isPaused) {
+            try {
+              synth.resume();
+            } catch (_) {}
+          }
+        }, 5000);
+      }
+
+      function stopKeepAlive() {
+        if (state.keepAliveInterval) {
+          clearInterval(state.keepAliveInterval);
+          state.keepAliveInterval = null;
+        }
+      }
+
+      function clearSpeechTimers() {
+        if (state.speakDelayTimer) {
+          clearTimeout(state.speakDelayTimer);
+          state.speakDelayTimer = null;
+        }
+        if (state.fallbackEndTimer) {
+          clearTimeout(state.fallbackEndTimer);
+          state.fallbackEndTimer = null;
+        }
+      }
+
+      // 2. TEXT PARSING & TELEMETRY
+      function parseTextIntoSentences(rawText) {
+        const sentences = [];
+        if (!rawText || !rawText.trim()) return sentences;
+
+        const regex = /[^.!?\n]+[.!?\n]*/g;
+        let match;
+        while ((match = regex.exec(rawText)) !== null) {
+          const chunk = match[0];
+          if (chunk.trim().length > 0) {
+            const words = [];
+            const wordRegex = /\S+/g;
+            let wMatch;
+            while ((wMatch = wordRegex.exec(chunk)) !== null) {
+              words.push({
+                text: wMatch[0],
+                start: wMatch.index,
+                end: wMatch.index + wMatch[0].length,
+              });
+            }
+            sentences.push({
+              text: chunk,
+              startChar: match.index,
+              endChar: match.index + chunk.length,
+              words,
+            });
+          }
+        }
+        return sentences;
+      }
+
+      function updateStatsAndParse() {
+        state.text = els.textInput.value;
+        state.sentences = parseTextIntoSentences(state.text);
+
+        const chars = state.text.length;
+        const words = state.text.trim() ? state.text.trim().split(/\s+/).length : 0;
+        const sCount = state.sentences.length;
+
+        els.charCount.textContent = chars.toLocaleString();
+        els.wordCount.textContent = words.toLocaleString();
+        els.sentenceCount.textContent = sCount.toLocaleString();
+
+        const effectiveWpm = 155 * state.rate;
+        const totalSeconds = Math.ceil((words / effectiveWpm) * 60);
+        els.estReadTime.textContent = formatDuration(totalSeconds);
+
+        if (state.currentSentenceIdx >= sCount) {
+          state.currentSentenceIdx = 0;
+        }
+
+        updateProgressUI();
+        if (state.viewMode === 'read') renderReadView();
+      }
+
+      function formatDuration(sec) {
+        if (!sec || sec <= 0) return '0s';
+        const hrs = Math.floor(sec / 3600);
+        const mins = Math.floor((sec % 3600) / 60);
+        const remSec = sec % 60;
+        if (hrs > 0) return `${hrs}h ${mins}m`;
+        if (mins > 0) return `${mins}m ${remSec}s`;
+        return `${remSec}s`;
+      }
+
+      // 3. VOICE DISCOVERY (Safe Default System Voice + Non-Destructive Updates)
+      function populateVoices() {
+        if (!synth) return;
+        const available = synth.getVoices();
+        state.voices = available || [];
+
+        const langs = new Set();
+        state.voices.forEach(v => {
+          if (v.lang) langs.add(v.lang);
+        });
+        const sortedLangs = Array.from(langs).sort();
+
+        const currentFilter = state.langFilter;
+        els.langFilter.innerHTML = `<option value="ALL">All Langs${state.voices.length ? ` (${state.voices.length})` : ''}</option>`;
+        sortedLangs.forEach(lang => {
+          const opt = document.createElement('option');
+          opt.value = lang;
+          opt.textContent = lang;
+          els.langFilter.appendChild(opt);
+        });
+        els.langFilter.value = sortedLangs.includes(currentFilter) ? currentFilter : 'ALL';
+
+        renderFilteredVoiceDropdown();
+      }
+
+      function renderFilteredVoiceDropdown() {
+        const filter = els.langFilter.value;
+        state.langFilter = filter;
+        const filtered = filter === 'ALL'
+          ? state.voices
+          : state.voices.filter(v => v.lang === filter);
+
+        const prevSelection = state.selectedVoiceURI;
+        els.voiceSelect.innerHTML = '';
+
+        // Always include Default System Voice at the top so empty/Linux voice lists still work cleanly
+        const defaultOpt = document.createElement('option');
+        defaultOpt.value = '';
+        defaultOpt.textContent = filtered.length > 0 ? 'Default System Voice' : 'Default System Voice (Auto)';
+        els.voiceSelect.appendChild(defaultOpt);
+
+        filtered.forEach(voice => {
+          const opt = document.createElement('option');
+          opt.value = voice.voiceURI;
+          opt.textContent = `${voice.name} (${voice.lang})`;
+          els.voiceSelect.appendChild(opt);
+        });
+
+        // Preserve user's existing selection if still available; otherwise stay on Default System Voice ('')
+        if (prevSelection && filtered.some(v => v.voiceURI === prevSelection)) {
+          els.voiceSelect.value = prevSelection;
+          state.selectedVoiceURI = prevSelection;
+        } else {
+          els.voiceSelect.value = '';
+          state.selectedVoiceURI = '';
+        }
+      }
+
+      if (synth) {
+        if (synth.onvoiceschanged !== undefined) {
+          synth.onvoiceschanged = populateVoices;
+        }
+        // Delayed retry for browsers that populate voices asynchronously without firing onvoiceschanged
+        setTimeout(populateVoices, 250);
+      }
+
+      // 4. FOLLOW-ALONG READ VIEW
+      function setViewMode(mode) {
+        state.viewMode = mode;
+        if (mode === 'edit') {
+          els.textInput.classList.remove('hidden');
+          els.readViewContainer.classList.add('hidden');
+          els.modeEditBtn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 bg-zinc-900 text-white';
+          els.modeReadBtn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 text-zinc-400 hover:text-white';
+        } else {
+          els.textInput.classList.add('hidden');
+          els.readViewContainer.classList.remove('hidden');
+          els.modeReadBtn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 bg-zinc-900 text-white';
+          els.modeEditBtn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 text-zinc-400 hover:text-white';
+          renderReadView();
+        }
+      }
+
+      function renderReadView() {
+        els.readViewContainer.innerHTML = '';
+        if (!state.sentences.length) {
+          els.readViewContainer.innerHTML = `<div class="h-full flex items-center justify-center text-zinc-500 text-sm py-10">No text to read yet. Switch to Edit Text to paste content.</div>`;
+          return;
+        }
+
+        state.sentences.forEach((sentence, sIdx) => {
+          const p = document.createElement('div');
+          const isCurrentSentence = sIdx === state.currentSentenceIdx && (state.isPlaying || state.isPaused);
+          p.className = `sentence-block px-3 py-2 rounded-lg cursor-pointer hover:bg-zinc-900/60 border-l-2 ${
+            isCurrentSentence ? 'sentence-active text-white' : 'border-transparent text-zinc-400'
+          }`;
+          p.dataset.sentenceIdx = sIdx;
+          p.addEventListener('click', () => jumpToSentence(sIdx));
+
+          sentence.words.forEach((wordObj) => {
+            const span = document.createElement('span');
+            span.textContent = wordObj.text + ' ';
+            span.dataset.wordStart = wordObj.start;
+            span.dataset.wordEnd = wordObj.end;
+
+            if (isCurrentSentence && state.currentWordCharIndex >= wordObj.start && state.currentWordCharIndex < wordObj.end + 1) {
+              span.className = 'word-active';
+            }
+            p.appendChild(span);
+          });
+
+          els.readViewContainer.appendChild(p);
+        });
+
+        const activeEl = els.readViewContainer.querySelector('.sentence-active');
+        if (activeEl) {
+          activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+
+      function highlightWordInDom(sentenceIdx, charIndex) {
+        if (state.viewMode !== 'read') return;
+        const sentenceDiv = els.readViewContainer.querySelector(`[data-sentence-idx="${sentenceIdx}"]`);
+        if (!sentenceDiv) return;
+
+        const prevActive = sentenceDiv.querySelector('.word-active');
+        if (prevActive) prevActive.classList.remove('word-active');
+
+        const spans = sentenceDiv.querySelectorAll('span');
+        for (let i = 0; i < spans.length; i++) {
+          const start = parseInt(spans[i].dataset.wordStart, 10);
+          const end = parseInt(spans[i].dataset.wordEnd, 10);
+          if (charIndex >= start && charIndex <= end) {
+            spans[i].classList.add('word-active');
+            break;
+          }
+        }
+      }
+
+      // 5. CORE SPEECH ENGINE (Hardened for Chromium / Linux / Firefox / Safari)
+      function speakSentence(index) {
+        if (!synth) {
+          setStatus('Speech API Unavailable', 'error');
+          showToast('Speech synthesis is not supported in this browser.', 'error');
+          return;
+        }
+
+        if (!state.sentences.length) {
+          showToast('Please enter or paste some text first.', 'info');
+          return;
+        }
+
+        if (index >= state.sentences.length) {
+          handleEndOfText();
+          return;
+        }
+
+        clearSpeechTimers();
+        state.utteranceToken++;
+        const currentToken = state.utteranceToken;
+
+        // Cancel any ongoing speech and purge old GC references
+        try {
+          synth.cancel();
+        } catch (_) {}
+        window.__activeUtterances = [];
+
+        state.currentSentenceIdx = Math.max(0, index);
+        state.currentWordCharIndex = -1;
+        state.isPlaying = true;
+        state.isPaused = false;
+
+        if (state.viewMode === 'edit') {
+          setViewMode('read');
+        } else {
+          renderReadView();
+        }
+
+        updateTransportUI();
+        updateProgressUI();
+        startKeepAlive();
+
+        const sentenceObj = state.sentences[state.currentSentenceIdx];
+        const cleanText = sentenceObj.text.trim();
+        if (!cleanText) {
+          speakSentence(state.currentSentenceIdx + 1);
+          return;
+        }
+
+        // 50ms micro-delay after synth.cancel() prevents Chromium from dropping the new utterance
+        state.speakDelayTimer = setTimeout(() => {
+          if (currentToken !== state.utteranceToken || !state.isPlaying || state.isPaused) return;
+
+          const utterance = new SpeechSynthesisUtterance(cleanText);
+          // Retain global reference so GC never destroys utterance callbacks mid-sentence
+          window.__activeUtterances.push(utterance);
+
+          // Only assign utterance.voice if user explicitly picked a valid loaded voice
+          if (state.selectedVoiceURI) {
+            const chosenVoice = state.voices.find(v => v.voiceURI === state.selectedVoiceURI);
+            if (chosenVoice) {
+              utterance.voice = chosenVoice;
+            }
+          }
+
+          utterance.rate = state.rate;
+          utterance.pitch = state.pitch;
+          utterance.volume = state.volume;
+
+          let sentenceFinished = false;
+          const advanceToNext = () => {
+            if (sentenceFinished || currentToken !== state.utteranceToken) return;
+            sentenceFinished = true;
+            clearSpeechTimers();
+            window.__activeUtterances = window.__activeUtterances.filter(u => u !== utterance);
+            if (state.isPlaying && !state.isPaused) {
+              speakSentence(state.currentSentenceIdx + 1);
+            }
+          };
+
+          // Fallback timer in case Linux speech-dispatcher fails to emit onend
+          const wordCount = Math.max(1, sentenceObj.words.length);
+          const estimatedMs = Math.max(2500, ((wordCount / (130 * state.rate)) * 60000) + 3000);
+          const armFallbackTimer = (delayMs) => {
+            if (state.fallbackEndTimer) clearTimeout(state.fallbackEndTimer);
+            state.fallbackEndTimer = setTimeout(() => {
+              if (!sentenceFinished && currentToken === state.utteranceToken && state.isPlaying && !state.isPaused && !synth.speaking) {
+                advanceToNext();
+              }
+            }, delayMs);
+          };
+
+          utterance.onstart = () => {
+            if (currentToken !== state.utteranceToken) return;
+            armFallbackTimer(estimatedMs);
+          };
+
+          utterance.onboundary = (event) => {
+            if (currentToken !== state.utteranceToken) return;
+            if (event.name === 'word') {
+              state.currentWordCharIndex = event.charIndex;
+              highlightWordInDom(state.currentSentenceIdx, event.charIndex);
+            }
+            // Refresh fallback timer whenever boundary events confirm active speech
+            armFallbackTimer(4500);
+          };
+
+          utterance.onend = () => {
+            advanceToNext();
+          };
+
+          utterance.onerror = (e) => {
+            if (currentToken !== state.utteranceToken) return;
+            clearSpeechTimers();
+            window.__activeUtterances = window.__activeUtterances.filter(u => u !== utterance);
+            if (e.error !== 'interrupted' && e.error !== 'canceled') {
+              stopPlayback(true);
+              setStatus(`Speech Error: ${e.error || 'Blocked'}`, 'error');
+              showToast(`Speech engine error: ${e.error || 'No system TTS voice available'}`, 'error');
+            }
+          };
+
+          try {
+            synth.speak(utterance);
+            // Force resume in case Chromium initialized in a paused queue state
+            if (synth.paused) {
+              synth.resume();
+            }
+            armFallbackTimer(estimatedMs);
+          } catch (err) {
+            stopPlayback(true);
+            setStatus('Playback Blocked', 'error');
+            showToast('Unable to start speech synthesis.', 'error');
+          }
+        }, 50);
+      }
+
+      function handleEndOfText() {
+        clearSpeechTimers();
+        state.loopsCompleted++;
+        els.loopCompletedCount.textContent = state.loopsCompleted;
+
+        if (state.loopMode === 'infinite') {
+          speakSentence(0);
+          return;
+        }
+
+        if (state.loopMode === 'count') {
+          if (state.loopsCompleted < state.loopTarget) {
+            speakSentence(0);
+            return;
+          } else {
+            showToast(`Completed ${state.loopTarget} loops!`, 'success');
+          }
+        }
+
+        state.utteranceToken++;
+        stopKeepAlive();
+        if (synth) {
+          try { synth.cancel(); } catch (_) {}
+        }
+        window.__activeUtterances = [];
+        state.isPlaying = false;
+        state.isPaused = false;
+        state.currentSentenceIdx = 0;
+        state.currentWordCharIndex = -1;
+        updateTransportUI();
+        updateProgressUI(100);
+        if (state.viewMode === 'read') renderReadView();
+      }
+
+      function togglePlayPause() {
+        if (!synth) {
+          showToast('Speech synthesis is unavailable in this browser.', 'error');
+          return;
+        }
+        if (!state.sentences.length) {
+          showToast('Enter or paste text to begin reading.', 'info');
+          return;
+        }
+
+        if (state.isPlaying && !state.isPaused) {
+          clearSpeechTimers();
+          stopKeepAlive();
+          try { synth.pause(); } catch (_) {}
+          state.isPaused = true;
+          updateTransportUI();
+        } else if (state.isPlaying && state.isPaused) {
+          state.isPaused = false;
+          startKeepAlive();
+          updateTransportUI();
+          try {
+            synth.resume();
+            // If Chromium dropped the paused utterance on Linux, cleanly re-speak the current sentence
+            setTimeout(() => {
+              if (state.isPlaying && !state.isPaused && !synth.speaking) {
+                speakSentence(state.currentSentenceIdx);
+              }
+            }, 120);
+          } catch (_) {
+            speakSentence(state.currentSentenceIdx);
+          }
+        } else {
+          if (state.loopsCompleted >= state.loopTarget && state.loopMode === 'count') {
+            state.loopsCompleted = 0;
+            els.loopCompletedCount.textContent = '0';
+          }
+          speakSentence(state.currentSentenceIdx);
+        }
+      }
+
+      function stopPlayback(preserveStatus = false) {
+        clearSpeechTimers();
+        stopKeepAlive();
+        state.utteranceToken++;
+        if (synth) {
+          try { synth.cancel(); } catch (_) {}
+        }
+        window.__activeUtterances = [];
+        state.isPlaying = false;
+        state.isPaused = false;
+        state.currentSentenceIdx = 0;
+        state.currentWordCharIndex = -1;
+        if (!preserveStatus) {
+          updateTransportUI();
+        } else {
+          els.playPauseIcon.setAttribute('data-lucide', 'play');
+          els.playPauseText.textContent = 'Play';
+          els.headerEq.classList.remove('eq-active');
+          if (window.lucide) lucide.createIcons();
+        }
+        updateProgressUI(0);
+        if (state.viewMode === 'read') renderReadView();
+      }
+
+      function redoFromBeginning() {
+        if (!state.sentences.length) return;
+        state.loopsCompleted = 0;
+        els.loopCompletedCount.textContent = '0';
+        speakSentence(0);
+      }
+
+      function jumpToSentence(targetIdx) {
+        if (!state.sentences.length) return;
+        const clamped = Math.max(0, Math.min(state.sentences.length - 1, targetIdx));
+        speakSentence(clamped);
+      }
+
+      function restartCurrentSentenceIfActive() {
+        if (state.isPlaying && !state.isPaused) {
+          speakSentence(state.currentSentenceIdx);
+        }
+      }
+
+      // 6. UI & STATUS UPDATES
+      function setStatus(text, tone = 'neutral') {
+        els.statusLabel.textContent = text;
+        if (tone === 'speaking') {
+          els.statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0';
+          els.statusLabel.className = 'text-xs font-medium text-emerald-400 truncate max-w-[160px] sm:max-w-[240px]';
+        } else if (tone === 'paused') {
+          els.statusDot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+          els.statusLabel.className = 'text-xs font-medium text-amber-400 truncate max-w-[160px] sm:max-w-[240px]';
+        } else if (tone === 'error') {
+          els.statusDot.className = 'w-2 h-2 rounded-full bg-red-500 shrink-0';
+          els.statusLabel.className = 'text-xs font-medium text-red-400 truncate max-w-[160px] sm:max-w-[240px]';
+        } else {
+          els.statusDot.className = 'w-2 h-2 rounded-full bg-zinc-600 shrink-0';
+          els.statusLabel.className = 'text-xs font-medium text-zinc-300 truncate max-w-[160px] sm:max-w-[240px]';
+        }
+      }
+
+      function updateTransportUI() {
+        const active = state.isPlaying && !state.isPaused;
+        if (active) {
+          els.playPauseIcon.setAttribute('data-lucide', 'pause');
+          els.playPauseText.textContent = 'Pause';
+          setStatus('Speaking', 'speaking');
+          els.headerEq.classList.add('eq-active');
+        } else if (state.isPaused) {
+          els.playPauseIcon.setAttribute('data-lucide', 'play');
+          els.playPauseText.textContent = 'Resume';
+          setStatus('Paused', 'paused');
+          els.headerEq.classList.remove('eq-active');
+        } else {
+          els.playPauseIcon.setAttribute('data-lucide', 'play');
+          els.playPauseText.textContent = 'Play';
+          setStatus(synth ? 'Ready' : 'Speech Unsupported', synth ? 'neutral' : 'error');
+          els.headerEq.classList.remove('eq-active');
+        }
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function updateProgressUI(overridePercent = null) {
+        const total = state.sentences.length;
+        const current = total > 0 ? Math.min(state.currentSentenceIdx + (state.isPlaying ? 1 : 0), total) : 0;
+        const pct = overridePercent !== null
+          ? overridePercent
+          : (total > 0 ? Math.round((state.currentSentenceIdx / total) * 100) : 0);
+
+        els.progressBarFill.style.width = `${pct}%`;
+        els.progressPercent.textContent = `${pct}%`;
+        els.sentenceProgress.textContent = `${current}/${total}`;
+      }
+
+      function setSpeed(newRate) {
+        state.rate = Math.max(0.5, Math.min(3.0, parseFloat(newRate)));
+        els.speedSlider.value = state.rate;
+        els.speedValue.textContent = `${state.rate.toFixed(2)}x`;
+
+        els.speedPills.forEach(pill => {
+          const val = parseFloat(pill.dataset.speed);
+          if (Math.abs(val - state.rate) < 0.01) {
+            pill.className = 'speed-pill px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500 text-[10px] font-mono text-emerald-300 font-semibold transition';
+          } else {
+            pill.className = 'speed-pill px-1.5 py-0.5 rounded bg-surface border border-borderline text-[10px] font-mono text-zinc-300 hover:border-zinc-600 transition';
+          }
+        });
+
+        updateStatsAndParse();
+        restartCurrentSentenceIfActive();
+      }
+
+      function setPitch(newPitch) {
+        state.pitch = parseFloat(newPitch);
+        els.pitchSlider.value = state.pitch;
+        els.pitchValue.textContent = state.pitch.toFixed(1);
+        restartCurrentSentenceIfActive();
+      }
+
+      function setVolume(newVol) {
+        state.volume = parseFloat(newVol);
+        els.volumeSlider.value = state.volume;
+        restartCurrentSentenceIfActive();
+      }
+
+      function setLoopMode(mode) {
+        state.loopMode = mode;
+        state.loopsCompleted = 0;
+        els.loopCompletedCount.textContent = '0';
+
+        els.loopModeBtns.forEach(btn => {
+          if (btn.dataset.loopMode === mode) {
+            btn.className = 'loop-mode-btn px-2 py-1 rounded-md bg-emerald-500/20 text-emerald-300 text-xs font-semibold transition';
+          } else {
+            btn.className = 'loop-mode-btn px-2 py-1 rounded-md text-zinc-400 hover:text-white text-xs font-medium transition';
+          }
+        });
+
+        if (mode === 'count') {
+          els.loopTargetWrapper.classList.remove('hidden');
+        } else {
+          els.loopTargetWrapper.classList.add('hidden');
+        }
+      }
+
+      function cycleLoopMode() {
+        const order = ['off', 'infinite', 'count'];
+        const next = order[(order.indexOf(state.loopMode) + 1) % order.length];
+        setLoopMode(next);
+        const label = next === 'off' ? 'Off' : next === 'infinite' ? 'Infinite (∞)' : `${state.loopTarget} Times`;
+        showToast(`Loop: ${label}`, 'info');
+      }
+
+      function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        const colors = {
+          success: 'border-emerald-500/40 bg-zinc-950 text-emerald-300',
+          error: 'border-red-500/40 bg-zinc-950 text-red-300',
+          info: 'border-sky-500/40 bg-zinc-950 text-zinc-200',
+        };
+        toast.className = `pointer-events-auto px-3.5 py-2 rounded-xl border ${colors[type] || colors.info} shadow-xl text-xs font-medium transition-all duration-200`;
+        toast.textContent = message;
+        els.toastContainer.appendChild(toast);
+        setTimeout(() => toast.remove(), 2600);
+      }
+
+      // 7. EVENT LISTENERS
+      els.textInput.addEventListener('input', updateStatsAndParse);
+      els.modeEditBtn.addEventListener('click', () => setViewMode('edit'));
+      els.modeReadBtn.addEventListener('click', () => setViewMode('read'));
+
+      els.sampleTextBtn.addEventListener('click', () => {
+        stopPlayback();
+        els.textInput.value = SAMPLE_TEXT;
+        updateStatsAndParse();
+        setViewMode('edit');
+      });
+
+      els.pasteClipboardBtn.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const clip = await navigator.clipboard.readText();
+            if (clip) {
+              stopPlayback();
+              els.textInput.value = clip;
+              updateStatsAndParse();
+              setViewMode('edit');
+              showToast('Pasted from clipboard!', 'success');
+              return;
+            }
+          }
+          setViewMode('edit');
+          els.textInput.focus();
+          showToast('Press Ctrl+V / Cmd+V in the editor to paste.', 'info');
+        } catch (_) {
+          setViewMode('edit');
+          els.textInput.focus();
+          showToast('Press Ctrl+V / Cmd+V in the editor to paste.', 'info');
+        }
+      });
+
+      els.clearTextBtn.addEventListener('click', () => {
+        stopPlayback();
+        els.textInput.value = '';
+        updateStatsAndParse();
+        setViewMode('edit');
+        els.textInput.focus();
+      });
+
+      els.langFilter.addEventListener('change', () => {
+        renderFilteredVoiceDropdown();
+        restartCurrentSentenceIfActive();
+      });
+
+      els.voiceSelect.addEventListener('change', () => {
+        state.selectedVoiceURI = els.voiceSelect.value;
+        restartCurrentSentenceIfActive();
+      });
+
+      els.testVoiceBtn.addEventListener('click', () => {
+        if (!synth) {
+          showToast('Speech synthesis is unavailable in this browser.', 'error');
+          return;
+        }
+        stopPlayback();
+        setTimeout(() => {
+          const sample = new SpeechSynthesisUtterance('Hello! This is a preview of your selected voice and speed settings.');
+          window.__activeUtterances.push(sample);
+          if (state.selectedVoiceURI) {
+            const chosen = state.voices.find(v => v.voiceURI === state.selectedVoiceURI);
+            if (chosen) sample.voice = chosen;
+          }
+          sample.rate = state.rate;
+          sample.pitch = state.pitch;
+          sample.volume = state.volume;
+          sample.onend = () => {
+            window.__activeUtterances = window.__activeUtterances.filter(u => u !== sample);
+          };
+          sample.onerror = (e) => {
+            window.__activeUtterances = window.__activeUtterances.filter(u => u !== sample);
+            if (e.error !== 'interrupted' && e.error !== 'canceled') {
+              setStatus(`Speech Error: ${e.error}`, 'error');
+              showToast(`Voice test failed: ${e.error}`, 'error');
+            }
+          };
+          synth.speak(sample);
+        }, 50);
+      });
+
+      els.speedSlider.addEventListener('input', (e) => setSpeed(e.target.value));
+      els.speedPills.forEach(pill => pill.addEventListener('click', () => setSpeed(pill.dataset.speed)));
+      els.pitchSlider.addEventListener('input', (e) => setPitch(e.target.value));
+      els.volumeSlider.addEventListener('input', (e) => setVolume(e.target.value));
+
+      els.resetAudioBtn.addEventListener('click', () => {
+        setSpeed(1.0);
+        setPitch(1.0);
+        setVolume(1.0);
+        showToast('Audio reset to 1.0x', 'info');
+      });
+
+      els.loopModeBtns.forEach(btn => btn.addEventListener('click', () => setLoopMode(btn.dataset.loopMode)));
+      els.loopTargetInput.addEventListener('change', (e) => {
+        state.loopTarget = Math.max(1, parseInt(e.target.value, 10) || 1);
+        e.target.value = state.loopTarget;
+        setLoopMode('count');
+      });
+
+      els.playPauseBtn.addEventListener('click', togglePlayPause);
+      els.redoBtn.addEventListener('click', redoFromBeginning);
+      els.prevBtn.addEventListener('click', () => jumpToSentence(state.currentSentenceIdx - 1));
+      els.nextBtn.addEventListener('click', () => jumpToSentence(state.currentSentenceIdx + 1));
+      els.stopBtn.addEventListener('click', () => stopPlayback(false));
+
+      els.progressBarTrack.addEventListener('click', (e) => {
+        if (!state.sentences.length) return;
+        const rect = els.progressBarTrack.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        jumpToSentence(Math.floor(ratio * state.sentences.length));
+      });
+
+      els.shortcutsBtn.addEventListener('click', () => {
+        els.shortcutsModal.classList.remove('hidden');
+        els.shortcutsModal.classList.add('flex');
+      });
+      els.closeShortcutsBtn.addEventListener('click', () => {
+        els.shortcutsModal.classList.add('hidden');
+        els.shortcutsModal.classList.remove('flex');
+      });
+      els.shortcutsModal.addEventListener('click', (e) => {
+        if (e.target === els.shortcutsModal) {
+          els.shortcutsModal.classList.add('hidden');
+          els.shortcutsModal.classList.remove('flex');
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+        if (tag === 'textarea' || tag === 'input' || tag === 'select') return;
+
+        if (e.code === 'Space') { e.preventDefault(); togglePlayPause(); }
+        else if (e.key.toLowerCase() === 'r') { e.preventDefault(); redoFromBeginning(); }
+        else if (e.key.toLowerCase() === 'l') { e.preventDefault(); cycleLoopMode(); }
+        else if (e.code === 'ArrowLeft') { e.preventDefault(); jumpToSentence(state.currentSentenceIdx - 1); }
+        else if (e.code === 'ArrowRight') { e.preventDefault(); jumpToSentence(state.currentSentenceIdx + 1); }
+        else if (e.code === 'Escape') { e.preventDefault(); stopPlayback(false); }
+      });
+
+      window.addEventListener('beforeunload', () => {
+        clearSpeechTimers();
+        stopKeepAlive();
+        if (synth) {
+          try { synth.cancel(); } catch (_) {}
+        }
+      });
+
+      // Bootstrap
+      els.textInput.value = state.text;
+      populateVoices();
+      setSpeed(state.rate);
+      setPitch(state.pitch);
+      setVolume(state.volume);
+      els.loopTargetInput.value = state.loopTarget;
+      setLoopMode(state.loopMode);
+      updateStatsAndParse();
+    })();
+  </script>
+</body>
+</html>
