@@ -1,6 +1,7 @@
 # TEXT TO VOICE
 
 A browser-based Text-to-Speech application that converts written text into spoken audio using the browser's built-in Speech Synthesis API.
+Try It Out https://texttovoice-rouge.vercel.app/
 
 The application allows users to listen to text, control speech settings, repeat passages, and follow along with real-time sentence and word highlighting.
 <img width="944" height="492" alt="image" src="https://github.com/user-attachments/assets/9e45421d-aa05-4b6d-9f87-8ab918825ec9" />
